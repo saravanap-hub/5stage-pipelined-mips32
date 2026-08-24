@@ -120,3 +120,74 @@ module mips_top (
         .sel (id_reg_dst[1]),
         .out (id_write_reg)
     );
+
+    // ID/EX pipeline register
+    wire [31:0] ID_EX_IR, ID_EX_NPC, ID_EX_A, ID_EX_B, ID_EX_Imm;
+    wire [4:0]  ID_EX_WriteReg;
+    wire        ID_EX_RegWrite, ID_EX_ALUSrc, ID_EX_MemRead, ID_EX_MemWrite,
+                ID_EX_MemtoReg, ID_EX_Branch, ID_EX_BranchType, ID_EX_Link;
+    wire [2:0]  ID_EX_ALUOp;
+    wire [5:0]  ID_EX_Funct;
+ 
+    id_ex_reg ID_EX (
+
+        .clk (clk), .reset(reset), .flush(flush_id_ex),
+        .id_ir(IF_ID_IR), .id_npc(IF_ID_NPC),
+        .id_a(id_read_data1), .id_b(id_read_data2), .id_imm(id_imm_ext),
+        .id_write_reg(id_write_reg),
+        .id_reg_write(id_reg_write), .id_alu_src(id_alu_src),
+        .id_mem_read(id_mem_read), .id_mem_write(id_mem_write),
+        .id_mem_to_reg(id_mem_to_reg),
+        .id_branch(id_branch), .id_branch_type(id_branch_type),
+        .id_link(id_link), .id_alu_op(id_alu_op), .id_funct(id_funct),
+        .ID_EX_IR(ID_EX_IR), .ID_EX_NPC(ID_EX_NPC),
+        .ID_EX_A(ID_EX_A), .ID_EX_B(ID_EX_B), .ID_EX_Imm(ID_EX_Imm),
+        .ID_EX_WriteReg(ID_EX_WriteReg),
+        .ID_EX_RegWrite(ID_EX_RegWrite), .ID_EX_ALUSrc(ID_EX_ALUSrc),
+        .ID_EX_MemRead(ID_EX_MemRead), .ID_EX_MemWrite(ID_EX_MemWrite),
+        .ID_EX_MemtoReg(ID_EX_MemtoReg),
+        .ID_EX_Branch(ID_EX_Branch), .ID_EX_BranchType(ID_EX_BranchType),
+        .ID_EX_Link(ID_EX_Link), .ID_EX_ALUOp(ID_EX_ALUOp), .ID_EX_Funct(ID_EX_Funct)
+    );
+ 
+    
+    // EX stage
+    
+    wire [31:0] ex_alu_b;
+    mux2 #(.WIDTH(32)) alusrc_mux (
+        .in0 (ID_EX_B),
+        .in1 (ID_EX_Imm),
+        .sel (ID_EX_ALUSrc),
+        .out (ex_alu_b)
+    );
+
+    wire [3:0]  ex_alu_ctrl;
+
+    alu_control actrl (
+        .alu_op   (ID_EX_ALUOp),
+        .funct    (ID_EX_Funct),
+        .alu_ctrl (ex_alu_ctrl)
+    );
+ 
+    wire [31:0] ex_alu_result;
+    wire        ex_zero;
+
+    alu ex_alu (
+        .a        (ID_EX_A),
+        .b        (ex_alu_b),
+        .alu_ctrl (ex_alu_ctrl),
+        .result   (ex_alu_result),
+        .zero     (ex_zero)
+    );
+ 
+    
+    wire [31:0] ex_branch_target = ID_EX_NPC + ID_EX_Imm;
+ 
+   
+    wire [31:0] ex_result;
+    mux2 #(.WIDTH(32)) jal_result_mux (
+        .in0 (ex_alu_result),   
+        .in1 (ID_EX_NPC),
+        .sel (ID_EX_Link),
+        .out (ex_result)
+    );
