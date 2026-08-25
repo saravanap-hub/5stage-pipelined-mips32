@@ -191,3 +191,72 @@ module mips_top (
         .sel (ID_EX_Link),
         .out (ex_result)
     );
+
+    wire flush_ex_mem = branch_taken_now;
+ 
+    
+
+    // EX/MEM pipeline register
+   
+    wire [31:0] EX_MEM_IR, EX_MEM_ALUOut, EX_MEM_B, EX_MEM_BranchTarget;
+    wire [4:0]  EX_MEM_WriteReg;
+    wire        EX_MEM_Zero, EX_MEM_RegWrite, EX_MEM_MemRead, EX_MEM_MemWrite,
+                EX_MEM_MemtoReg, EX_MEM_Branch, EX_MEM_BranchType;
+ 
+    ex_mem_reg EX_MEM (
+        .clk(clk), .reset(reset), .flush(flush_ex_mem),
+        .ex_ir(ID_EX_IR), .ex_alu_out(ex_result), .ex_b(ID_EX_B),
+        .ex_write_reg(ID_EX_WriteReg), .ex_zero(ex_zero),
+        .ex_branch_target(ex_branch_target),
+        .ex_reg_write(ID_EX_RegWrite), .ex_mem_read(ID_EX_MemRead),
+        .ex_mem_write(ID_EX_MemWrite), .ex_mem_to_reg(ID_EX_MemtoReg),
+        .ex_branch(ID_EX_Branch), .ex_branch_type(ID_EX_BranchType),
+        .EX_MEM_IR(EX_MEM_IR), .EX_MEM_ALUOut(EX_MEM_ALUOut), .EX_MEM_B(EX_MEM_B),
+        .EX_MEM_WriteReg(EX_MEM_WriteReg), .EX_MEM_Zero(EX_MEM_Zero),
+        .EX_MEM_BranchTarget(EX_MEM_BranchTarget),
+        .EX_MEM_RegWrite(EX_MEM_RegWrite), .EX_MEM_MemRead(EX_MEM_MemRead),
+        .EX_MEM_MemWrite(EX_MEM_MemWrite), .EX_MEM_MemtoReg(EX_MEM_MemtoReg),
+        .EX_MEM_Branch(EX_MEM_Branch), .EX_MEM_BranchType(EX_MEM_BranchType)
+    );
+ 
+    
+    
+    wire [31:0] mem_read_data; // MEM stage
+    data_mem dmem (
+        .clk        (clk),
+        .addr       (EX_MEM_ALUOut),
+        .write_data (EX_MEM_B),
+        .mem_read   (EX_MEM_MemRead),
+        .mem_write  (EX_MEM_MemWrite),
+        .read_data  (mem_read_data)
+    );
+ 
+  
+    // MEM/WB pipeline register
+    wire [31:0] MEM_WB_IR, MEM_WB_ALUOut, MEM_WB_LMD;
+    wire [4:0]  MEM_WB_WriteReg;
+    wire        MEM_WB_RegWrite, MEM_WB_MemtoReg;
+ 
+    mem_wb_reg MEM_WB (
+        .clk(clk), .reset(reset),
+        .mem_ir(EX_MEM_IR), .mem_alu_out(EX_MEM_ALUOut),
+        .mem_read_data(mem_read_data), .mem_write_reg(EX_MEM_WriteReg),
+        .mem_reg_write(EX_MEM_RegWrite), .mem_to_reg_in(EX_MEM_MemtoReg),
+        .MEM_WB_IR(MEM_WB_IR), .MEM_WB_ALUOut(MEM_WB_ALUOut),
+        .MEM_WB_LMD(MEM_WB_LMD), .MEM_WB_WriteReg(MEM_WB_WriteReg),
+        .MEM_WB_RegWrite(MEM_WB_RegWrite), .MEM_WB_MemtoReg(MEM_WB_MemtoReg)
+    );
+ 
+
+   
+    wire [31:0] wb_write_data;  // WB stage 
+
+    mux2 #(.WIDTH(32)) memtoreg_mux (
+        .in0 (MEM_WB_ALUOut),
+        .in1 (MEM_WB_LMD),
+        .sel (MEM_WB_MemtoReg),
+        .out (wb_write_data)
+    );
+ 
+endmodule
+ 
